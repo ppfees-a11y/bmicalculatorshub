@@ -1,14 +1,2 @@
-BMICalculatorsHub.com upload package
-
-Files included:
-- index.html
-- style.css
-- script.js
-- about.html
-- privacy.html
-- terms.html
-- disclaimer.html
-- robots.txt
-- sitemap.xml
-
-Upload all files to the root of the GitHub repository.
+BMICalculatorsHub MAX QUALITY A — 2026 V2
+Upload all files from the extracted ZIP directly to the root of the existing GitHub repository.

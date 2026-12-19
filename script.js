@@ -1,1 +1,100 @@
-const $=id=>document.getElementById(id);const fmt=n=>Number.isFinite(n)?n.toFixed(1):'—';const category=b=>b<18.5?'Below standard adult range':b<25?'Within standard adult range':b<30?'Above standard adult range':'In obesity BMI range';function read(){const metric=$('unit').value==='metric';let h,w;const ids=metric?['heightCm','weightKg']:['feet','inches','pounds'];if(ids.some(id=>!$(id).value.trim()||!$(id).validity.valid))return null;if(metric){h=+$('heightCm').value/100;w=+$('weightKg').value}else{h=((+$('feet').value)*12+(+$('inches').value))*0.0254;w=(+$('pounds').value)*0.45359237}if(!(h>0&&h<=2.75&&w>0&&w<=650))return null;return{h,w,b:w/h**2,metric}}function calculate(){const v=read();if(!v){$('results').textContent='Enter valid positive height and weight measurements.';$('formula').textContent='';for(const id of ['bar1','bar2','bar3','bar4']){$(id).style.width='0';$(id+'v').textContent=''}$('marker').style.left='0';return}const{h,w,b,metric}=v;const low=18.5*h*h,high=24.9*h*h;const convert=x=>metric?`${fmt(x)} kg`:`${fmt(x/0.45359237)} lb`;const diff=18.5*h*h-w;const delta=b<18.5?`Difference to BMI 18.5: ${convert(diff)} higher weight.`:b>24.9?`Difference to BMI 24.9: ${convert(w-high)} lower weight.`:'Current weight falls within the standard adult BMI reference range.';$('results').innerHTML=`<div class="stat">${fmt(b)} BMI</div><strong>${category(b)}</strong><p>Weight corresponding to BMI 18.5–24.9 at your height: <strong>${convert(low)}–${convert(high)}</strong>.</p><p>${delta}</p><p class="small muted">BMI is a screening measurement, not a diagnosis or personal weight target. Consult a qualified clinician for interpretation.</p>`;$('marker').style.left=`calc(${Math.max(0,Math.min(100,(b-12)/33*100))}% - 3px)`;const vals=[18.5*h*h,24.9*h*h,29.9*h*h];['bar1','bar2','bar3'].forEach((id,i)=>{$(id).style.width=`${Math.min(100,vals[i]/Math.max(w,vals[2])*100)}%`;$(id+'v').textContent=convert(vals[i])});$('bar4').style.width=`${Math.min(100,w/Math.max(w,vals[2])*100)}%`;$('bar4v').textContent=convert(w);$('formula').textContent=`${fmt(w)} kg ÷ (${fmt(h)} m × ${fmt(h)} m) = ${fmt(b)}`;}function changeUnit(){let m=$('unit').value==='metric';$('metricFields').hidden=!m;$('usFields').hidden=m;calculate()}document.addEventListener('DOMContentLoaded',()=>{if(!$('unit'))return;$('unit').addEventListener('change',changeUnit);document.querySelectorAll('input').forEach(x=>x.addEventListener('input',calculate));changeUnit()});document.addEventListener('DOMContentLoaded',()=>document.querySelectorAll('[data-year]').forEach(x=>x.textContent=new Date().getFullYear()));
+"use strict";
+(() => {
+ const $ = id => document.getElementById(id);
+ const LB = 0.45359237, IN = 2.54;
+ const MIN_CM = 50, MAX_CM = 275, MIN_KG = 1, MAX_KG = 650;
+ const eps = 1e-8;
+ const within = (n,min,max) => Number.isFinite(n) && n >= min-eps && n <= max+eps;
+ const number = id => {
+  const el=$(id), s=el?.value.trim();
+  if(!s || !/^(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(s)) return NaN;
+  const n=Number(s); return Number.isFinite(n)?n:NaN;
+ };
+ const validMeasurements = (cm,kg) => within(cm,MIN_CM,MAX_CM) && within(kg,MIN_KG,MAX_KG);
+ const validHeight = cm => within(cm,MIN_CM,MAX_CM);
+ const validWeight = kg => within(kg,MIN_KG,MAX_KG);
+ const height = (feet,inches) => Number.isInteger(feet) && feet>=1 && feet<=9 && Number.isFinite(inches) && inches>=0 && inches<12 ? (feet*12+inches)*IN : NaN;
+ const thresholds = [18.5,25,30,35,40];
+ function bmi(cm,kg) {
+  const b=kg/(cm/100)**2;
+  // Compensate only for floating-point representation at exact boundaries.
+  return thresholds.find(x=>Math.abs(x-b)<1e-11) ?? b;
+ }
+ function category(b) {
+  if(b<18.5)return 'Underweight';
+  if(b<25)return 'Healthy weight';
+  if(b<30)return 'Overweight';
+  if(b<35)return 'Obesity class 1';
+  if(b<40)return 'Obesity class 2';
+  return 'Obesity class 3';
+ }
+ const fmt = (n,d=1) => {
+  // Normalize insignificant binary arithmetic noise before decimal display rounding.
+  const v=Number(n.toPrecision(15));
+  const result=new Intl.NumberFormat('en-US',{useGrouping:false,minimumFractionDigits:d,maximumFractionDigits:d}).format(v);
+  return /^-0(?:\.0+)?$/.test(result)?result.slice(1):result;
+ };
+ // Near a threshold, display enough precision not to imply the opposite category.
+ function bmiText(b,d=1) {
+  let s=fmt(b,d);
+  if(category(Number(s))===category(b))return s;
+  for(let p=d+1;p<=15;p++) {
+   s=fmt(b,p);
+   if(category(Number(s))===category(b))return s;
+  }
+  return fmt(b,d)+' (just below '+thresholds.find(t=>t>b)+')';
+ }
+ const tidy = (n,d=8) => Number(n.toFixed(d)).toString();
+ const weightAt = (cm,b) => b*(cm/100)**2;
+ const measurementHelp = 'Enter valid measurements: height 50–275 cm (about 19.7–108.3 in), weight 1–650 kg (about 2.2–1,433 lb).';
+ window.BMICore={$,LB,IN,within,number,validHeight,validWeight,validMeasurements,height,bmi,category,bmiText,fmt,tidy,weightAt,measurementHelp};
+ let currentUnit='us', current=null;
+ function read(unit){
+  const cm=unit==='metric'?number('heightCm'):height(number('feet'),number('inches'));
+  const kg=unit==='metric'?number('weightKg'):number('pounds')*LB;
+  if(!validMeasurements(cm,kg))return null;
+  return {cm,kg,b:bmi(cm,kg)};
+ }
+ function show(v){
+  const results=$('results');
+  if(!v){
+   results.textContent=measurementHelp;results.classList.add('error');$('formula').textContent='No calculation until the measurements are valid.';
+   for(let i=1;i<=4;i++){$('bar'+i).style.width='0';$('bar'+i+'v').textContent='—';}
+   $('marker').hidden=true;$('spectrumNote').textContent='Enter valid measurements to show a marker.';return;
+  }
+  results.classList.remove('error');const {cm,kg,b}=v;
+  const metric=currentUnit==='metric';
+  const weight=x=>metric?fmt(x)+' kg':fmt(x/LB)+' lb';
+  const low=weightAt(cm,18.5), upper=weightAt(cm,25);
+  results.innerHTML='<div class="stat">'+bmiText(b)+' BMI</div><strong>'+category(b)+' (adult screening category)</strong><p>Mathematical screening boundaries at this height: BMI 18.5 = <strong>'+weight(low)+'</strong>; BMI 25 = <strong>'+weight(upper)+'</strong> (rounded). The category interval is 18.5 to below 25.</p><p class="small muted">These values are not personal weight goals. BMI is a screening measure, not a diagnosis; discuss individual results with a qualified clinician.</p>';
+  $('marker').hidden=false;$('marker').style.left=(Math.max(0,Math.min(100,(b-12)/33*100)))+'%';
+  $('spectrumNote').textContent=b<12||b>45?'The result lies outside this illustrative 12–45 scale; the marker is shown at the nearest edge.':'The spectrum shows BMI 12–45; it is illustrative, not a medical risk scale.';
+  const values=[low,upper,weightAt(cm,30),kg];const largest=Math.max(...values);
+  values.forEach((x,k)=>{$('bar'+(k+1)).style.width=(x/largest*100)+'%';$('bar'+(k+1)+'v').textContent=weight(x);});
+  $('formula').textContent=tidy(kg,8)+' kg ÷ ('+tidy(cm/100,8)+' m)² = '+bmiText(b)+' BMI (display rounded).';
+ }
+ function writeFields(v,unit){
+  if(!v){
+   for(const id of unit==='metric'?['heightCm','weightKg']:['feet','inches','pounds'])$(id).value='';
+   return;
+  }
+  if(unit==='metric'){$('heightCm').value=tidy(v.cm);$('weightKg').value=tidy(v.kg);}
+  else {
+   let total=v.cm/IN, f=Math.floor(total/12), remainder=Number((total-f*12).toFixed(8));
+   if(remainder>=12){f++;remainder=0;}
+   $('feet').value=String(f);$('inches').value=String(remainder);$('pounds').value=tidy(v.kg/LB);
+  }
+ }
+ function showFields(){$('metricFields').hidden=currentUnit!=='metric';$('usFields').hidden=currentUnit==='metric';}
+ document.addEventListener('DOMContentLoaded',()=>{
+  document.querySelectorAll('[data-year]').forEach(x=>x.textContent=new Date().getFullYear());
+  if(!$('unit'))return;
+  currentUnit=$('unit').value;current=read(currentUnit);showFields();show(current);
+  for(const id of ['feet','inches','pounds','heightCm','weightKg'])$(id).addEventListener('input',()=>{
+   current=read(currentUnit);show(current);
+  });
+  $('unit').addEventListener('change',()=>{
+   currentUnit=$('unit').value;writeFields(current,currentUnit);showFields();show(current);
+  });
+ });
+})();

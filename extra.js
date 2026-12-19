@@ -1,1 +1,49 @@
-const E=id=>document.getElementById(id);const num=id=>E(id).value.trim()===''?NaN:Number(E(id).value);const fixed=x=>Number(x).toFixed(2);const valid=(n,lo,hi)=>Number.isFinite(n)&&n>=lo&&n<=hi;const bmi=(lb,inches)=>703.06957964*lb/(inches*inches);function cat(x){return x<18.5?'Underweight':x<25?'Healthy weight':x<30?'Overweight':x<35?'Obesity class 1':x<40?'Obesity class 2':'Obesity class 3'}let comparison=null;function runCompare(){const h=num('cmpH'),a=num('cmpA'),b=num('cmpB'),r=E('cmpResult');comparison=null;if(!valid(h,36,108)||!valid(a,1,1400)||!valid(b,1,1400)){r.textContent='Enter a height from 36 to 108 inches and positive weights up to 1400 lb.';return}const x=bmi(a,h),y=bmi(b,h);comparison={h,a,b,x,y};r.textContent='First BMI: '+fixed(x)+' ('+cat(x)+'). Second BMI: '+fixed(y)+' ('+cat(y)+'). Change: '+fixed(y-x)+' BMI points. This is a mathematical comparison, not a health assessment.'}function csvCompare(){runCompare();if(!comparison)return;const c=comparison;const rows=[['Measurement','Height (in)','Weight (lb)','BMI','Category'],['First',c.h,c.a,fixed(c.x),cat(c.x)],['Second',c.h,c.b,fixed(c.y),cat(c.y)]];const blob=new Blob([rows.map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download='bmi-comparison.csv';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}function runReverse(){const f=num('revFt'),i=num('revIn'),b=num('revBmi'),r=E('revResult');if(!valid(f,3,8)||!valid(i,0,11.99)||!valid(b,10,70)){r.textContent='Check height and BMI reference value.';return}const h=(f*12+i)*0.0254;const kg=b*h*h;r.textContent='At this height, BMI '+fixed(b)+' corresponds mathematically to '+fixed(kg/0.45359237)+' lb ('+fixed(kg)+' kg). This is not a personal weight recommendation.'}function runConvert(){const w=num('convLb'),h=num('convIn'),r=E('convResult');if(!valid(w,0,1400)||!valid(h,0,108)){r.textContent='Enter nonnegative measurements within the supported range.';return}r.textContent=fixed(w*0.45359237)+' kg; '+fixed(h*2.54)+' cm; '+fixed(h*0.0254)+' meters.'}document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('[data-year]').forEach(e=>e.textContent=new Date().getFullYear());if(E('cmpGo')){E('cmpGo').addEventListener('click',runCompare);E('cmpCsv').addEventListener('click',csvCompare);runCompare()}if(E('revGo')){E('revGo').addEventListener('click',runReverse);E('convGo').addEventListener('click',runConvert);runReverse();runConvert()}});
+"use strict";
+(() => {
+ const {$,LB,IN,within,number,validHeight,validWeight,height,bmi,category,bmiText,fmt,weightAt,measurementHelp}=window.BMICore;
+ function result(id,text,error=false){const e=$(id);e.textContent=text;e.classList.toggle('error',error);}
+ let comparison=null;
+ function runCompare(){
+  const h=number('cmpH'),a=number('cmpA'),b=number('cmpB'),cm=h*IN;
+  comparison=null;$('cmpCsv').disabled=true;
+  if(!validHeight(cm)||!validWeight(a*LB)||!validWeight(b*LB)){
+   result('cmpResult',measurementHelp,true);return;
+  }
+  const x=bmi(cm,a*LB),y=bmi(cm,b*LB);comparison={h,a,b,x,y};
+  result('cmpResult','First BMI: '+bmiText(x,2)+' ('+category(x)+'). Second BMI: '+bmiText(y,2)+' ('+category(y)+'). Change: '+fmt(y-x,2)+' BMI points. This is a mathematical comparison, not a health assessment.');
+  $('cmpCsv').disabled=false;
+ }
+ function exportCompare(){
+  if(!comparison)return;
+  const c=comparison;
+  const rows=[['Measurement','Height (in)','Weight (lb)','BMI','Category'],['First',c.h,c.a,bmiText(c.x,2),category(c.x)],['Second',c.h,c.b,bmiText(c.y,2),category(c.y)]];
+  const data=rows.map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n');
+  const u=URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'}));
+  const a=document.createElement('a');a.href=u;a.download='bmi-comparison.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);
+ }
+ function runReverse(){
+  const cm=height(number('revFt'),number('revIn')),b=number('revBmi');
+  if(!validHeight(cm)||!Number.isFinite(b)||b<18.5||b>40){
+   result('revResult','Enter a supported height (50–275 cm) and a reference BMI from 18.5 to 40.',true);return;
+  }
+  const kg=weightAt(cm,b);
+  result('revResult','At this height, reference BMI '+Number(b)+' corresponds mathematically to '+fmt(kg/LB,2)+' lb ('+fmt(kg,2)+' kg). This is a mathematical illustration, not a personal weight recommendation.');
+ }
+ function runConvert(){
+  const lb=number('convLb'),inch=number('convIn'),kg=lb*LB,cm=inch*IN;
+  if(!within(kg,0,650)||!within(cm,0,275)){result('convResult','Enter nonnegative measurements within 650 kg and 275 cm (about 1,433 lb and 108.3 in).',true);return;}
+  result('convResult',fmt(kg,2)+' kg; '+fmt(cm,2)+' cm; '+fmt(cm/100,2)+' meters.');
+ }
+ document.addEventListener('DOMContentLoaded',()=>{
+  if($('cmpGo')){
+   $('cmpGo').addEventListener('click',runCompare);$('cmpCsv').addEventListener('click',exportCompare);
+   ['cmpH','cmpA','cmpB'].forEach(id=>$(id).addEventListener('input',runCompare));runCompare();
+  }
+  if($('revGo')){
+   $('revGo').addEventListener('click',runReverse);$('convGo').addEventListener('click',runConvert);
+   ['revFt','revIn','revBmi'].forEach(id=>$(id).addEventListener('input',runReverse));
+   ['convLb','convIn'].forEach(id=>$(id).addEventListener('input',runConvert));
+   runReverse();runConvert();
+  }
+ });
+})();

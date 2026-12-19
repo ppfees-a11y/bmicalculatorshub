@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-<url><loc>https://bmicalculatorshub.com/index.html</loc></url>
+<url><loc>https://bmicalculatorshub.com/</loc></url>
 <url><loc>https://bmicalculatorshub.com/guide.html</loc></url>
 <url><loc>https://bmicalculatorshub.com/examples.html</loc></url>
 <url><loc>https://bmicalculatorshub.com/faq.html</loc></url>
@@ -8,4 +8,7 @@
 <url><loc>https://bmicalculatorshub.com/about.html</loc></url>
 <url><loc>https://bmicalculatorshub.com/privacy.html</loc></url>
 <url><loc>https://bmicalculatorshub.com/terms.html</loc></url>
-<url><loc>https://bmicalculatorshub.com/compare.html</loc></url><url><loc>https://bmicalculatorshub.com/tools.html</loc></url></urlset>
+<url><loc>https://bmicalculatorshub.com/compare.html</loc></url>
+<url><loc>https://bmicalculatorshub.com/tools.html</loc></url>
+<url><loc>https://bmicalculatorshub.com/disclaimer.html</loc></url>
+</urlset>
